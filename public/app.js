@@ -791,6 +791,10 @@ function openModal(article, relatedMap) {
 
   // 関連記事
   const related = relatedMap[article.id] || [];
+
+  // Claudeに聞く用に、表示中の記事と関連記事を覚えておく
+  askTarget = { article, related };
+  closeAskMenu();
   const relatedSection = document.getElementById('related-section');
   if (related.length > 0) {
     relatedSection.style.display = 'block';
@@ -850,6 +854,106 @@ document.getElementById('modal-link').addEventListener('click', (e) => {
   } else {
     alert('このリンクは安全でないため開けません。');
   }
+});
+
+// ===== Claudeに聞く =====
+// 記事の中身をまとめてコピー／共有する。リンク先を開けないサイト（WIREDなど）でも
+// Claudeが内容をもとに答えられるよう、タイトル・要約・関連記事を本文に入れる。
+let askTarget = null;
+
+const ASK_PRESETS = {
+  summary:    'この記事を200字で要約してください。',
+  background: 'この話題の背景と、なぜ今ニュースになっているのかを解説してください。',
+  free:       '',
+};
+
+const askMenu   = document.getElementById('ask-menu');
+const askButton = document.getElementById('btn-ask-claude');
+
+function openAskMenu() {
+  askMenu.hidden = false;
+  askButton.setAttribute('aria-expanded', 'true');
+}
+
+function closeAskMenu() {
+  askMenu.hidden = true;
+  askButton.setAttribute('aria-expanded', 'false');
+}
+
+function buildAskPrompt(article, related, request) {
+  const sourceName = (a) => (SOURCE_META[a.source] || { name: a.source }).name;
+  const lines = [
+    'ニュースアプリの記事について質問です。',
+    '（リンク先は開けない場合があるので、下の内容をもとに答えてください）',
+    '',
+    `【媒体】${sourceName(article)}`,
+    `【日付】${formatDate(article.pubDate)}`,
+    `【タイトル】${article.titleJa}`,
+    `【要約】${article.summaryJa || '（要約なし）'}`,
+    `【リンク】${article.url}`,
+  ];
+  if (related.length > 0) {
+    lines.push('', '【同じ話題の他の媒体の記事】');
+    related.forEach(r => {
+      lines.push(`・${sourceName(r)}：${r.titleJa}／${r.summaryJa || '（要約なし）'}`);
+    });
+  }
+  return lines.join('\n') + '\n\n――――\n【質問】\n' + request;
+}
+
+// クリップボードAPIが拒否された場合は、昔ながらのコピー方法で再挑戦する
+function copyText(text) {
+  if (navigator.clipboard && window.isSecureContext) {
+    return navigator.clipboard.writeText(text).catch(() => copyTextLegacy(text));
+  }
+  return copyTextLegacy(text);
+}
+
+function copyTextLegacy(text) {
+  return new Promise((resolve, reject) => {
+    const ta = document.createElement('textarea');
+    ta.value = text;
+    ta.style.position = 'fixed';
+    ta.style.opacity  = '0';
+    document.body.appendChild(ta);
+    ta.select();
+    const ok = document.execCommand('copy');
+    ta.remove();
+    ok ? resolve() : reject(new Error('copy failed'));
+  });
+}
+
+// スマホでは共有メニューを開く（Claudeを選ぶと文章が入った状態で開く）。
+// 共有が使えない・失敗したときはコピーだけ行う。どちらの場合も念のためコピーしておく。
+function askClaude(text) {
+  const copied = copyText(text).then(() => true, () => false);
+
+  if (navigator.share) {
+    navigator.share({ text }).catch(err => {
+      if (err && err.name === 'AbortError') return; // 共有メニューを閉じただけ
+      copied.then(ok => alert(ok
+        ? '共有できなかったため、文章をコピーしました。\nClaudeに貼り付けて送ってください。'
+        : '共有もコピーもできませんでした。'));
+    });
+    return;
+  }
+
+  copied.then(ok => alert(ok
+    ? '文章をコピーしました。\nClaudeに貼り付けて送ってください。'
+    : 'コピーできませんでした。'));
+}
+
+askButton.addEventListener('click', () => {
+  askMenu.hidden ? openAskMenu() : closeAskMenu();
+});
+
+askMenu.querySelectorAll('.ask-menu-item').forEach(btn => {
+  btn.addEventListener('click', () => {
+    if (!askTarget) return;
+    const request = ASK_PRESETS[btn.dataset.preset] ?? '';
+    askClaude(buildAskPrompt(askTarget.article, askTarget.related, request));
+    closeAskMenu();
+  });
 });
 
 // ===== モーダル閉じる =====

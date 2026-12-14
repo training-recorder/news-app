@@ -90,9 +90,22 @@
       </div>
 
       <div class="modal-footer">
-        <a id="modal-link" href="#" class="btn btn-primary">
-          元記事を読む →
-        </a>
+        <!-- Claudeに聞く: 依頼文メニュー（ボタンを押すと開く） -->
+        <div id="ask-menu" class="ask-menu" hidden>
+          <div class="ask-menu-label">Claudeに何を頼みますか？</div>
+          <button type="button" class="ask-menu-item" data-preset="summary">要約して（200字）</button>
+          <button type="button" class="ask-menu-item" data-preset="background">背景を解説して</button>
+          <button type="button" class="ask-menu-item" data-preset="free">自分で質問を書く</button>
+        </div>
+        <div class="modal-footer-row">
+          <button type="button" id="btn-ask-claude" class="btn btn-ask" aria-expanded="false" aria-controls="ask-menu">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v11H9l-5 4V5z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg>
+            Claudeに聞く
+          </button>
+          <a id="modal-link" href="#" class="btn btn-primary">
+            元記事を読む →
+          </a>
+        </div>
       </div>
     </div>
   </div>

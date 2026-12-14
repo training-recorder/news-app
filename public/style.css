@@ -881,6 +881,65 @@ body {
   flex-shrink: 0;
 }
 
+/* ===== Claudeに聞く ===== */
+.modal-footer-row {
+  display: flex;
+  gap: 10px;
+}
+
+.modal-footer-row .btn-primary {
+  flex: 1;
+  width: auto;
+}
+
+.btn-ask {
+  flex: 1;
+  background: var(--color-surface2);
+  color: var(--color-text);
+  border: 1.5px solid var(--color-accent);
+  border-radius: var(--radius-lg);
+  padding: 14px 12px;
+}
+
+.btn-ask svg {
+  width: 18px;
+  height: 18px;
+  flex-shrink: 0;
+}
+
+.btn-ask[aria-expanded="true"] {
+  background: color-mix(in srgb, var(--color-accent) 12%, var(--color-surface2));
+}
+
+.ask-menu {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-bottom: 12px;
+}
+
+.ask-menu[hidden] { display: none; }
+
+.ask-menu-label {
+  font-size: 13px;
+  color: var(--color-text-sub);
+}
+
+.ask-menu-item {
+  padding: 12px 14px;
+  text-align: left;
+  font-family: var(--font-ja);
+  font-size: 15px;
+  color: var(--color-text);
+  background: var(--color-surface2);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.ask-menu-item:active { background: var(--color-border); }
+
 /* ===== ローディング ===== */
 .loading-overlay {
   position: fixed;
