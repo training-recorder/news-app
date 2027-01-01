@@ -17,7 +17,7 @@ const SOURCE_CATALOG = [
   { id: 'aljazeera',  name: 'Al Jazeera',     flag: '🇶🇦', region: '中東',     desc: '中東・グローバルサウス視点の国際ニュース' },
   { id: 'npr',        name: 'NPR',            flag: '🇺🇸', region: '米国',     desc: '米国公共ラジオ。深掘り報道と社会問題に強い' },
   { id: 'scmp',       name: 'SCMP',           flag: '🇭🇰', region: '香港',     desc: 'アジア・中国情勢に最も詳しい英字紙' },
-  { id: 'reuters',    name: 'Reuters',        flag: '🌐',  region: '国際',     desc: '世界最大の通信社。速報・金融ニュースに強い' },
+  { id: 'cnbc',       name: 'CNBC',           flag: '💹',  region: '米国',     desc: '米国の経済専門局。世界の経済・市場ニュースに強い' },
   { id: 'guardian',   name: 'The Guardian',   flag: '🇬🇧', region: '英国',     desc: 'リベラル視点の調査報道。環境・人権問題に強い' },
   { id: 'dw',         name: 'Deutsche Welle', flag: '🇩🇪', region: '欧州',     desc: 'ドイツ発の国際公共放送。欧州視点のニュース' },
   { id: 'mercopress', name: 'MercoPress',     flag: '🌎',  region: '中南米',   desc: '南米・メルコスール専門の独立ニュース社' },
@@ -36,7 +36,7 @@ const MAX_SELECTABLE  = 6;      // 英語媒体の最大選択数（1〜6）
 const SOURCE_CATEGORIES = [
   {
     label: '🌍 国際ニュース',
-    ids: ['bbc', 'aljazeera', 'npr', 'scmp', 'reuters', 'guardian', 'dw', 'mercopress', 'abc_au', 'africanews', 'toyo'],
+    ids: ['bbc', 'aljazeera', 'npr', 'scmp', 'cnbc', 'guardian', 'dw', 'mercopress', 'abc_au', 'africanews', 'toyo'],
   },
   {
     label: '💻 テクノロジー',
@@ -50,7 +50,7 @@ const SOURCE_META = {
   aljazeera:  { name: 'Al Jazeera',         flag: '🇶🇦', badgeClass: 'aljazeera' },
   npr:        { name: 'NPR',                flag: '🇺🇸', badgeClass: 'npr' },
   scmp:       { name: 'SCMP',               flag: '🇭🇰', badgeClass: 'scmp' },
-  reuters:    { name: 'Reuters',            flag: '🌐',  badgeClass: 'reuters' },
+  cnbc:       { name: 'CNBC',               flag: '💹',  badgeClass: 'cnbc' },
   guardian:   { name: 'The Guardian',       flag: '🇬🇧', badgeClass: 'guardian' },
   dw:         { name: 'Deutsche Welle',     flag: '🇩🇪', badgeClass: 'dw' },
   mercopress: { name: 'MercoPress',         flag: '🌎',  badgeClass: 'mercopress' },

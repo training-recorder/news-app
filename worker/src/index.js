@@ -7,7 +7,7 @@ const ALL_SOURCES = [
   { id: 'aljazeera',  name: 'Al Jazeera',         url: 'https://www.aljazeera.com/xml/rss/all.xml',         lang: 'en' },
   { id: 'npr',        name: 'NPR',                url: 'https://feeds.npr.org/1001/rss.xml',                lang: 'en' },
   { id: 'scmp',       name: 'SCMP',               url: 'https://www.scmp.com/rss/91/feed',                  lang: 'en' },
-  { id: 'reuters',    name: 'Reuters',            url: 'https://feeds.reuters.com/reuters/worldNews',       lang: 'en' },
+  { id: 'cnbc',       name: 'CNBC',               url: 'https://www.cnbc.com/id/100727362/device/rss/rss.html', lang: 'en' },
   { id: 'guardian',   name: 'The Guardian',       url: 'https://www.theguardian.com/world/rss',             lang: 'en' },
   { id: 'dw',         name: 'Deutsche Welle',     url: 'https://rss.dw.com/rdf/rss-en-world',              lang: 'en' },
   { id: 'mercopress', name: 'MercoPress',         url: 'https://en.mercopress.com/rss/latin-america',      lang: 'en' },
