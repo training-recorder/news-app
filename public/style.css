@@ -730,6 +730,43 @@ body {
 }
 .save-btn:not(:disabled):hover { opacity: 0.85; }
 
+/* ===== 合言葉 ===== */
+.token-section {
+  border-bottom: 1px solid var(--color-border);
+  padding-bottom: 16px;
+  margin-bottom: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.token-row { display: flex; gap: 8px; }
+.token-input {
+  flex: 1;
+  min-width: 0;
+  padding: 8px 10px;
+  font-size: 16px; /* 16px未満だとiPhoneで入力時に画面が拡大される */
+  color: var(--color-text);
+  background: var(--color-surface2);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-sm);
+}
+.token-input:focus { outline: none; border-color: var(--color-accent); }
+.token-save-btn {
+  flex-shrink: 0;
+  padding: 8px 12px;
+  font-size: 0.9rem;
+  font-weight: bold;
+  border: none;
+  border-radius: var(--radius-sm);
+  background: var(--color-accent);
+  color: #fff;
+  cursor: pointer;
+}
+.token-message { margin: 0; font-size: 0.85rem; line-height: 1.5; }
+.token-message:empty { display: none; }
+.token-message.error   { color: #e53935; }
+.token-message.success { color: #0f9d58; }
+
 /* ===== NGワード設定 ===== */
 .ng-section {
   border-top: 1px solid var(--color-border);

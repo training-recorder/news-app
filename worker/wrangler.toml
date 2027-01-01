@@ -2,6 +2,15 @@ name = "newsreader-worker"
 main = "src/index.js"
 compatibility_date = "2024-11-01"
 
+# 1日の利用回数を数える保存場所（deploy 時に自動で作られる）
+[[durable_objects.bindings]]
+name = "DAILY_COUNTER"
+class_name = "DailyCounter"
+
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["DailyCounter"]
+
 # デプロイ後に wrangler secret put ANTHROPIC_API_KEY で設定する
 # [vars]
 # ANTHROPIC_API_KEY = ""  # ここに直接書かないこと

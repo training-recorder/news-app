@@ -2,9 +2,9 @@
 // デプロイ後にCloudflare WorkerのURLを設定してください
 const WORKER_URL = 'https://newsreader-worker.pescados.workers.dev';
 
-// Worker へのリクエストに使うシークレットトークン
-// wrangler secret put APP_SECRET_TOKEN で設定した値と一致させること
-const APP_SECRET_TOKEN = 'nws-x763krp4q1mp36mpzp3';
+// Worker へのリクエストに使う合言葉は、コードには書かない。
+// 設定画面で入力してもらい、この端末の localStorage にだけ保存する。
+const APP_TOKEN_KEY = 'newsreader_app_token';
 
 // trueにするとWorkerを呼ばずにモックデータを使う
 // Workerをデプロイするまでの動作確認用
@@ -378,6 +378,12 @@ document.getElementById('btn-fetch').addEventListener('click', async () => {
     return;
   }
 
+  // 合言葉が未入力なら、Worker を呼ばずに設定画面へ案内する
+  if (!USE_MOCK && !loadAppToken()) {
+    openSettingsForToken('合言葉が未入力です。合言葉を入力して保存してから、もう一度ニュースを取得してください。');
+    return;
+  }
+
   showLoading();
   try {
     const data = await fetchNews(checked);
@@ -389,6 +395,10 @@ document.getElementById('btn-fetch').addEventListener('click', async () => {
     setupSectionBar();
   } catch (err) {
     console.error(err);
+    if (err instanceof InvalidTokenError) {
+      openSettingsForToken('合言葉が間違っているか、変更されています。正しい合言葉を入力して保存してから、もう一度ニュースを取得してください。');
+      return;
+    }
     alert(`ニュースの取得に失敗しました。\n${err.message}`);
   } finally {
     hideLoading();
@@ -460,6 +470,17 @@ function loadCheckedSources(poolIds) {
 
 function saveCheckedSources(ids) {
   localStorage.setItem('checkedSources', JSON.stringify(ids));
+}
+
+// ===== 合言葉の保存・読み込み =====
+class InvalidTokenError extends Error {}
+
+function loadAppToken() {
+  return localStorage.getItem(APP_TOKEN_KEY) || '';
+}
+
+function saveAppToken(token) {
+  localStorage.setItem(APP_TOKEN_KEY, token);
 }
 
 // ===== NGワード設定の保存・読み込み =====
@@ -646,7 +667,7 @@ async function fetchNews(sources) {
     method: 'POST',
     headers: {
       'Content-Type': 'application/json',
-      'Authorization': `Bearer ${APP_SECRET_TOKEN}`,
+      'Authorization': `Bearer ${loadAppToken()}`,
     },
     body: JSON.stringify({
       selectedIds: sources,
@@ -655,6 +676,7 @@ async function fetchNews(sources) {
     }),
   });
 
+  if (resp.status === 401) throw new InvalidTokenError('Unauthorized');
   if (!resp.ok) {
     const err = await resp.json().catch(() => ({}));
     throw new Error(err.error || `HTTP ${resp.status}`);
@@ -1063,11 +1085,61 @@ function renderSourceList() {
   updateUI();
 }
 
-// ⚙️ボタン: 設定モーダルを開く
-document.getElementById('settingsBtn').addEventListener('click', () => {
+// ===== 設定画面: 合言葉 =====
+const tokenInput   = document.getElementById('app-token');
+const tokenMessage = document.getElementById('app-token-message');
+
+function showTokenMessage(text, type) {
+  tokenMessage.textContent = text;
+  tokenMessage.className   = `token-message ${type}`;
+}
+
+// 保存済みの合言葉は画面に出さず、保存済みかどうかだけを示す
+function renderTokenSection() {
+  tokenInput.value       = '';
+  tokenInput.placeholder = loadAppToken() ? '保存済み（変えるときだけ入力）' : '合言葉を入力';
+  showTokenMessage('', '');
+}
+
+function openSettings() {
   renderSourceList();
+  renderTokenSection();
   document.getElementById('settingsModal').classList.remove('hidden');
+}
+
+// 合言葉の入力が必要なときに、理由を表示して設定画面を開く
+function openSettingsForToken(message) {
+  openSettings();
+  showTokenMessage(message, 'error');
+  document.querySelector('.settings-content').scrollTop = 0;
+  tokenInput.focus();
+}
+
+document.getElementById('token-form').addEventListener('submit', (e) => {
+  e.preventDefault();
+  const token = tokenInput.value.trim();
+  if (!token) {
+    showTokenMessage('合言葉を入力してください。', 'error');
+    return;
+  }
+  // 全角文字などは通信で送れないため、保存前に知らせる
+  if (!/^[\x21-\x7e]+$/.test(token)) {
+    showTokenMessage('合言葉は半角の英数字・記号で、空白を入れずに入力してください。', 'error');
+    return;
+  }
+  try {
+    saveAppToken(token);
+  } catch (err) {
+    console.warn('合言葉の保存に失敗:', err);
+    showTokenMessage('この端末に保存できませんでした。ブラウザの設定を確認してください。', 'error');
+    return;
+  }
+  renderTokenSection();
+  showTokenMessage('合言葉をこの端末に保存しました。', 'success');
 });
+
+// ⚙️ボタン: 設定モーダルを開く
+document.getElementById('settingsBtn').addEventListener('click', openSettings);
 
 // ✕ボタン: 設定モーダルを閉じる
 document.getElementById('settingsClose').addEventListener('click', () => {
@@ -1086,7 +1158,7 @@ renderSelectedSourcesOnHome(); // ホーム画面の媒体一覧を初期描画
 
 // ===== Service Worker 登録 =====
 if ('serviceWorker' in navigator) {
-  navigator.serviceWorker.register('service-worker.js').catch(err => {
+  navigator.serviceWorker.register('service-worker.js', { updateViaCache: 'none' }).catch(err => {
     console.warn('Service Worker 登録失敗:', err);
   });
 }

@@ -1,3 +1,5 @@
+import { DurableObject } from 'cloudflare:workers';
+
 // ===== RSS フィード設定 =====
 // lang: 'ja' の媒体は Claude API での翻訳をスキップし原文をそのまま返す
 const ALL_SOURCES = [
@@ -23,6 +25,49 @@ const ALL_SOURCES = [
 const SOURCE_MAP = Object.fromEntries(ALL_SOURCES.map(s => [s.id, s]));
 
 const ARTICLES_PER_SOURCE = 5;
+
+// ===== 利用制限 =====
+const DAILY_LIMIT        = 5;      // Claude API を呼べる回数（1日あたり・日本時間0時に戻る）
+const MAX_EN_SOURCES     = 6;      // 1回に取得できる英語媒体の数
+const FIXED_SOURCE_ID    = 'toyo'; // 東洋経済は翻訳しない（料金がかからない）ため別枠
+
+// 1日の利用回数を数える保存場所（Durable Object）。
+// 全リクエストが同じ1つのオブジェクトを通り、読み込みから書き込みまでの間に
+// 別の呼び出しが割り込まないので、同時に呼ばれても上限を超えない。
+export class DailyCounter extends DurableObject {
+  // 1回分を確保する。上限に達していれば false を返す（回数は増やさない）
+  async tryConsume(day, limit) {
+    const saved = await this.ctx.storage.get('usage');
+    const count = saved && saved.day === day ? saved.count : 0;
+    if (count >= limit) return false;
+    await this.ctx.storage.put('usage', { day, count: count + 1 });
+    return true;
+  }
+}
+
+// 日本時間の日付（例: 2027-01-01）
+function todayInJapan() {
+  return new Date(Date.now() + 9 * 60 * 60 * 1000).toISOString().slice(0, 10);
+}
+
+class DailyLimitError extends Error {}
+
+// Claude API を呼ぶ直前に1回分を確保する。
+// 数えられなかった場合は例外になり、Claude API は呼ばれない。
+async function reserveDailyUse(env) {
+  const counter = env.DAILY_COUNTER.get(env.DAILY_COUNTER.idFromName('global'));
+  const allowed = await counter.tryConsume(todayInJapan(), DAILY_LIMIT);
+  if (!allowed) throw new DailyLimitError();
+}
+
+// 媒体IDの重複と未知のIDを除き、英語媒体を上限数までに絞る
+function normalizeSourceIds(ids) {
+  const unique = [...new Set(ids)].filter(
+    id => typeof id === 'string' && Object.hasOwn(SOURCE_MAP, id)
+  );
+  const allowedEn = unique.filter(id => id !== FIXED_SOURCE_ID).slice(0, MAX_EN_SOURCES);
+  return unique.filter(id => id === FIXED_SOURCE_ID || allowedEn.includes(id));
+}
 
 // ===== メインハンドラ =====
 export default {
@@ -75,8 +120,8 @@ async function handleFetchNews(request, env) {
     selectedIds = ['bbc', 'aljazeera', 'npr', 'scmp', 'toyo'];
   }
 
-  // 未知の媒体IDを除外（不正なIDが混入しても安全に続行）
-  const validIds = selectedIds.filter(id => SOURCE_MAP[id]);
+  // 重複・未知の媒体IDを除外し、件数を制限（不正なIDが混入しても安全に続行）
+  const validIds = normalizeSourceIds(selectedIds);
   if (validIds.length === 0) {
     return corsResponse(JSON.stringify({ error: '有効な媒体が指定されていません' }), 400);
   }
@@ -105,9 +150,14 @@ async function handleFetchNews(request, env) {
   // 2. Claude API で翻訳・グルーピング
   // try/catch で囲み、例外でもCORSヘッダー付きエラーを返す
   try {
-    const processed = await processWithClaude(rawArticles, env.ANTHROPIC_API_KEY);
+    const processed = await processWithClaude(rawArticles, env);
     return corsResponse(JSON.stringify(processed), 200);
   } catch (err) {
+    if (err instanceof DailyLimitError) {
+      return corsResponse(JSON.stringify({
+        error: `今日の取得回数の上限（${DAILY_LIMIT}回）に達しました。日本時間の0時を過ぎると、また取得できます。`,
+      }), 429);
+    }
     // 詳細はサーバー側ログにのみ残し、クライアントには汎用メッセージを返す
     // （Claude API のエラー本文など内部情報の漏えいを防ぐ）
     console.error('processWithClaude エラー:', err);
@@ -196,7 +246,7 @@ function stripHtml(str) {
 }
 
 // ===== Claude API 処理 =====
-async function processWithClaude(articles, apiKey) {
+async function processWithClaude(articles, env) {
   // 英語記事のみ Claude で翻訳・グルーピング。日本語記事は原文のまま返す。
   const enArticles = articles.filter(a => SOURCE_MAP[a.source]?.lang !== 'ja');
 
@@ -248,11 +298,14 @@ ${articleList}
 - グルーピングがない場合は "groups" を空配列にすること
 - JSONのみ返し、前後に説明文を付けないこと`;
 
+  // 料金が発生する直前に回数を数える（上限なら例外で抜け、Claude API は呼ばない）
+  await reserveDailyUse(env);
+
   const resp = await fetch('https://api.anthropic.com/v1/messages', {
     method: 'POST',
     headers: {
       'Content-Type': 'application/json',
-      'x-api-key': apiKey,
+      'x-api-key': env.ANTHROPIC_API_KEY,
       'anthropic-version': '2023-06-01',
     },
     body: JSON.stringify({
