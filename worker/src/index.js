@@ -200,16 +200,18 @@ function matchesNgWord(article, ngWords) {
 
 function parseRss(xml, sourceId, maxItems) {
   const items = [];
-  const itemRegex = /<item>([\s\S]*?)<\/item>/g;
+  // <item>: RSS、<item 属性付き>: RDF（DW など）、<entry>: Atom（The Verge など）
+  const itemRegex = /<(item|entry)(?:\s[^>]*)?>([\s\S]*?)<\/\1>/g;
   let match;
 
   while ((match = itemRegex.exec(xml)) !== null && items.length < maxItems) {
-    const block = match[1];
+    const block = match[2];
 
     const title   = extractTag(block, 'title');
     const link    = extractTag(block, 'link') || extractAttr(block, 'link', 'href');
-    const desc    = extractTag(block, 'description');
-    const pubDate = extractTag(block, 'pubDate') || extractTag(block, 'dc:date');
+    const desc    = extractTag(block, 'description') || extractTag(block, 'summary');
+    const pubDate = extractTag(block, 'pubDate') || extractTag(block, 'dc:date')
+      || extractTag(block, 'published') || extractTag(block, 'updated');
 
     if (!title || !link) continue;
 
